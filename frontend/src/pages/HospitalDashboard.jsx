@@ -89,6 +89,7 @@ export default function HospitalDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [dataMode, setDataMode] = useState('loading');
+  const [dataError, setDataError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const fallbackHospital = INITIAL_HOSPITALS[0];
@@ -150,13 +151,16 @@ export default function HospitalDashboard() {
       }));
       setAlerts(mappedAlerts);
       setDataMode('live');
+      setDataError(null);
     } catch (err) {
-      if (err.status === 503 || err.status === 0) {
-        setDataMode('preview');
-      } else {
-        showToast(err.message || 'Unable to load hospital data.', 'error');
-        setDataMode('preview');
+      const reason = err.status
+        ? `API Error (${err.status}): ${err.message}`
+        : err.message || 'Cannot reach backend API.';
+      setDataError(reason);
+      if (err.status !== 503 && err.status !== 0) {
+        showToast(reason, 'error');
       }
+      setDataMode('preview');
     }
   }, [showToast]);
 
@@ -354,7 +358,7 @@ export default function HospitalDashboard() {
               <Info className="h-4 w-4 shrink-0 text-amber-700" />
               {dataMode === 'live'
                 ? 'Connected to live MongoDB API (SIMULATED DATA) with real-time Socket.IO pre-alerts.'
-                : 'DB Offline — showing local UI Preview. Configure MONGODB_URI in backend/.env to persist resource updates & pre-alert responses.'}
+                : `Showing Local UI Preview: ${dataError || 'Could not load live data from the backend API.'}`}
             </span>
             <div className="flex items-center gap-2">
               {dataMode === 'live' && (
@@ -365,7 +369,7 @@ export default function HospitalDashboard() {
                 />
               )}
               <StatusBadge
-                label={dataMode === 'live' ? 'LIVE API • SIMULATED' : 'UI PREVIEW (DB OFFLINE)'}
+                label={dataMode === 'live' ? 'LIVE API • SIMULATED' : 'UI PREVIEW (API ERROR)'}
                 variant={dataMode === 'live' ? 'green' : 'amber'}
                 dot
               />

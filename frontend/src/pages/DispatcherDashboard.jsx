@@ -250,6 +250,7 @@ export default function DispatcherDashboard() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [dataMode, setDataMode] = useState('loading'); // 'live' | 'preview' | 'loading'
+  const [dataError, setDataError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const [hospitals, setHospitals] = useState(INITIAL_HOSPITALS.map(normalizeHospital));
@@ -326,13 +327,16 @@ export default function DispatcherDashboard() {
         );
       }
       setDataMode('live');
+      setDataError(null);
     } catch (err) {
-      if (err.status === 503 || err.status === 0) {
-        setDataMode('preview');
-      } else {
-        showToast(err.message || 'Failed to load backend data.', 'error');
-        setDataMode('preview');
+      const reason = err.status
+        ? `API Error (${err.status}): ${err.message}`
+        : err.message || 'Cannot reach backend API.';
+      setDataError(reason);
+      if (err.status !== 503 && err.status !== 0) {
+        showToast(reason, 'error');
       }
+      setDataMode('preview');
     }
   }, [showToast]);
 
@@ -927,10 +931,9 @@ export default function DispatcherDashboard() {
                 </span>
               ) : (
                 <span>
-                  <strong>DB Offline — Showing Local UI Preview:</strong> Configure{' '}
-                  <code>MONGODB_URI</code> &amp; <code>JWT_SECRET</code> in{' '}
-                  <code>backend/.env</code> and run <code>npm run seed --prefix backend</code>{' '}
-                  for live MongoDB matching &amp; persistence.
+                  <strong>Showing Local UI Preview:</strong>{' '}
+                  {dataError ||
+                    'Could not load live data from the backend API. Check Vercel VITE_API_URL, Render env vars (MONGODB_URI, JWT_SECRET, FRONTEND_URL), or cross-origin cookie settings.'}
                 </span>
               )}
             </span>
@@ -943,7 +946,7 @@ export default function DispatcherDashboard() {
                 />
               )}
               <StatusBadge
-                label={dataMode === 'live' ? 'LIVE API • SIMULATED' : 'UI PREVIEW (DB OFFLINE)'}
+                label={dataMode === 'live' ? 'LIVE API • SIMULATED' : 'UI PREVIEW (API ERROR)'}
                 variant={dataMode === 'live' ? 'green' : 'amber'}
                 dot
               />
